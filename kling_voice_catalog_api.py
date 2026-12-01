@@ -160,7 +160,7 @@ def get_catalog(payload: dict) -> dict:
             issues = list(item[2])
             cached = True
         else:
-            rows, issues = None, [], False
+            rows, issues = None, []
             cached = False
     if rows is None:
         rows, issues = _read_catalog(auth, source, max_voices=page_size)
