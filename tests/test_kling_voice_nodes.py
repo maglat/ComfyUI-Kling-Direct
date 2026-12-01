@@ -177,9 +177,16 @@ def test_rest_i2v_first_last_with_voice_routes_to_omni(monkeypatch):
 
 
 def test_rest_omni_selected_voice_joins_existing_voice_ids(monkeypatch):
-    from test_kling4_rest import _patch_network
     captured = {}
-    _patch_network(monkeypatch, captured)
+    class FakeClient:
+        def create_new_video(self, product, model, body):
+            captured.update(product=product, model=model, body=body)
+            return "voice-task-video"
+        def poll_new_task(self, task_id):
+            return {"id": task_id, "status": "succeeded", "outputs": []}
+    monkeypatch.setattr(r, "_client_from_auth", lambda auth: FakeClient())
+    monkeypatch.setattr(r, "_finish", lambda task, task_id:
+                        ("video", "path", "audio", "url", task_id, "{}"))
     r.Kling4REST_OmniVideo().generate(
         {}, "A woman narrates.", "720p", "adaptive", 8, "", "", "",
         "voice-1", False, "", "", selected_voice_id="voice-2")

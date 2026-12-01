@@ -28,5 +28,7 @@ jobs:
           python -m pip install pytest -r requirements.txt
       - name: Compile all Python files
         run: python -m compileall -q kling_voice_nodes.py kling4_rest.py kling4_cli.py kling_image4_preview.py shared tests
+      - name: Validate frontend JavaScript syntax
+        run: node --input-type=module --check < web/kling_voice_selector.js
       - name: Test Voice Studio and video routing (no API calls)
         run: python -m pytest -q tests/test_kling_voice_nodes.py tests/test_kling4_rest.py tests/test_kling4_cli.py tests/test_kling_image4_preview.py
