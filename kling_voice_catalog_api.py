@@ -25,7 +25,8 @@ ROUTE = "/kling_direct/voices/catalog"
 CACHE_SECONDS = 120
 MAX_CACHE_ITEMS = 64
 MAX_VOICES_PER_SOURCE = 1000
-_cache: OrderedDict[Tuple[str, str, int], Tuple[float, list]] = OrderedDict()
+KLING_PAGE_SIZE = 30  # Conservative default; large 1000-item GETs can be rejected.
+_cache: OrderedDict[Tuple[str, str, int], Tuple[float, list, list]] = OrderedDict()
 _lock = Lock()
 _registered = False
 
@@ -59,11 +60,93 @@ def _parse_catalog_request(payload: dict) -> tuple[dict, str, int, str, bool]:
     return {"api_key": key}, source, page_size, needle.strip().casefold(), refresh
 
 
-def get_catalog(payload: dict) -> dict:
-    """Side-effect-free apart from authenticated GETs and short-lived catalog cache.
+def _issue(source, exc):
+    """Expose only safe status/code metadata; never upstream error body or API key."""
+    http = getattr(exc, "status_code", None)
+    code = getattr(exc, "code", None)
+    return {
+        "source": source,
+        "http_status": http if isinstance(http, int) else None,
+        "service_code": code if isinstance(code, int) else None,
+    }
 
-    The Kling API key is neither logged nor included in JSON responses. Cached
-    entries are partitioned by a digest of the key; no cross-account mixing.
+
+def _issue_text(issue):
+    source = "Stock voices" if issue["source"] == "stock" else "Custom voices"
+    http = issue.get("http_status")
+    code = issue.get("service_code")
+    details = []
+    if http is not None:
+        details.append(f"HTTP {http}")
+    if code is not None:
+        details.append(f"code {code}")
+    suffix = " (" + ", ".join(details) + ")" if details else ""
+    hint = ""
+    if http == 401:
+        hint = " Invalid API key or authentication."
+    elif http == 403 or code == 1103:
+        hint = " Voice API access may be restricted for this key."
+    elif http == 400 or code in (1200, 1201):
+        hint = " Kling rejected the listing parameters."
+    elif http == 404 or code in (1202, 1203):
+        hint = " Voice listing endpoint not available."
+    elif http == 429:
+        hint = " Rate limit or resource restriction."
+    return f"{source}{suffix}.{hint}"
+
+
+class VoiceCatalogLookupError(RuntimeError):
+    def __init__(self, issues):
+        self.issues = list(issues)
+        super().__init__("; ".join(_issue_text(item) for item in self.issues))
+
+
+def _read_catalog(auth, source, max_voices):
+    """Query each voice source separately so 'All voices' is partially usable.
+
+    Use small paginated GET requests rather than a single pageSize=1000 GET.
+    Stop after the last partial page, duplicate results or max_voices entries.
+    """
+    sources = []
+    if source in (SOURCES[0], SOURCES[2]):
+        sources.append(("stock", SOURCES[0]))
+    if source in (SOURCES[1], SOURCES[2]):
+        sources.append(("custom", SOURCES[1]))
+    rows, issues, succeeded = [], [], 0
+    for kind, selected_source in sources:
+        seen = set()
+        page_num = 1
+        while len(seen) < max_voices:
+            chunk_size = min(KLING_PAGE_SIZE, max_voices - len(seen))
+            try:
+                page_rows = _fetch_voices(
+                    auth, selected_source, page_num=page_num, page_size=chunk_size
+                )
+            except Kling3APIError as exc:
+                issues.append(_issue(kind, exc))
+                break
+            succeeded += 1
+            added = 0
+            for row in page_rows:
+                voice_id = str(row.get("voice_id") or "")
+                if not voice_id or voice_id in seen:
+                    continue
+                seen.add(voice_id)
+                rows.append(row)
+                added += 1
+            if len(page_rows) < chunk_size or added == 0:
+                break
+            page_num += 1
+    if not succeeded and issues:
+        raise VoiceCatalogLookupError(issues)
+    return rows, issues
+
+
+def get_catalog(payload: dict) -> dict:
+    """Get read-only catalog with account-keyed caching and partial errors.
+
+    The Kling API key is never logged or returned. One inaccessible endpoint
+    cannot prevent the other voice library from being shown.
     """
     auth, source, page_size, filter_term, refresh = _parse_catalog_request(payload)
     digest = hashlib.sha256(auth["api_key"].encode("utf-8")).hexdigest()
@@ -74,18 +157,18 @@ def get_catalog(payload: dict) -> dict:
         if item and item[0] > now and not refresh:
             _cache.move_to_end(cache_key)
             rows = list(item[1])
+            issues = list(item[2])
             cached = True
         else:
-            rows = None
+            rows, issues = None, [], False
             cached = False
     if rows is None:
-        # Official Kling voice management API supports pageSize up to 1000.
-        # Only the first page is needed for standard stock voice libraries.
-        rows = _fetch_voices(auth, source, page_num=1, page_size=page_size)
-        # Bound local memory and serialized output even for unexpected responses.
-        rows = list(rows[: 2 * MAX_VOICES_PER_SOURCE])
+        rows, issues = _read_catalog(auth, source, max_voices=page_size)
+        # Cache partially successful lists briefly so missing permission
+        # can be rechecked soon; fully successful lists retain 120s TTL.
+        ttl = 30 if issues else CACHE_SECONDS
         with _lock:
-            _cache[cache_key] = (time.monotonic() + CACHE_SECONDS, rows)
+            _cache[cache_key] = (time.monotonic() + ttl, rows, issues)
             _cache.move_to_end(cache_key)
             while len(_cache) > MAX_CACHE_ITEMS:
                 _cache.popitem(last=False)
@@ -96,8 +179,9 @@ def get_catalog(payload: dict) -> dict:
         "count": len(rows),
         "cached": cached,
         "source": source,
+        "warnings": issues,
+        "partial": bool(issues),
     }
-
 
 def register_routes():
     """Called from __init__.py when ComfyUI's PromptServer exists."""
@@ -134,14 +218,22 @@ def register_routes():
         except ValueError as exc:
             return web.json_response({"error": str(exc)}, status=400,
                                      headers={"Cache-Control": "no-store"})
-        except Kling3APIError as exc:
-            # Do not echo raw upstream error text or credentials to clients.
-            status = 403 if exc.status_code in (401, 403) else 502
+        except VoiceCatalogLookupError as exc:
+            # Show endpoint and Kling's HTTP/service code, never the API key
+            # or upstream message (which could contain private request data).
+            status = 403 if any(i.get("http_status") in (401, 403) for i in exc.issues) else 502
             return web.json_response(
-                {"error": "Kling rejected the Voice Library request. "
-                          "Check API key, access rights and voice entitlements.",
-                 "upstream_status": exc.status_code},
+                {"error": "Kling Voice Library: " + str(exc),
+                 "warnings": exc.issues},
                 status=status, headers={"Cache-Control": "no-store"},
+            )
+        except Kling3APIError as exc:
+            issue = _issue("stock/custom", exc)
+            return web.json_response(
+                {"error": "Kling Voice Library: " + _issue_text(issue),
+                 "warnings": [issue]},
+                status=403 if exc.status_code in (401, 403) else 502,
+                headers={"Cache-Control": "no-store"},
             )
         except Exception:
             # Never leak tokens, URLs or traceback details via an HTTP response.
