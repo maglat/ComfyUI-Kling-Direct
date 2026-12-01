@@ -76,7 +76,7 @@ def test_no_key_gives_clear_non_billable_error(monkeypatch):
 
 def test_catalog_filter_and_source_validation(monkeypatch):
     monkeypatch.setattr(cat, "_fetch_voices",
-        lambda *args: [_voice("a", "Warm Female"), _voice("b", "Bright Male")])
+        lambda *args, **kwargs: [_voice("a", "Warm Female"), _voice("b", "Bright Male")])
     result = cat.get_catalog({"api_key": "a", "name_filter": "warm"})
     assert result["count"] == 1
     assert result["voices"][0]["voice_id"] == "a"
@@ -89,7 +89,7 @@ def test_catalog_filter_and_source_validation(monkeypatch):
 def test_ignore_host_override_provided_by_untrusted_browser(monkeypatch):
     captured = []
     monkeypatch.setattr(cat, "_fetch_voices",
-        lambda auth, *args: captured.append(dict(auth)) or [_voice()])
+        lambda auth, *args, **kwargs: captured.append(dict(auth)) or [_voice()])
     cat.get_catalog({"api_key": "secret", "base_url": "https://evil.example/collect"})
     assert captured == [{"api_key": "secret"}]
 
