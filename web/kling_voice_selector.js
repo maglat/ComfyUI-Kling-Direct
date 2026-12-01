@@ -48,7 +48,20 @@ app.registerExtension({
             picker.options.values = labels;
             picker.value = labels[current];
           }
-          this.setSize([Math.max(this.size[0], 380), Math.max(this.size[1], 300)]);
+          this.__klingVoiceCatalog = rows;
+          if (!this.widgets?.some(w => w.name === "Preview selected voice")) {
+            this.addWidget("button", "Preview selected voice", null, () => {
+              const chosen = this.widgets?.find(w => w.name === "choose_voice");
+              const at = Number(chosen?.value || "1") - 1;
+              const url = this.__klingVoiceCatalog?.[at]?.trial_url;
+              if (typeof url === "string" && /^https?:\/\//i.test(url)) {
+                window.open(url, "_blank", "noopener,noreferrer");
+              } else {
+                window.alert("No preview URL for this voice. Choose a different voice or refresh the library.");
+              }
+            }, { serialize: false });
+          }
+          this.setSize([Math.max(this.size[0], 420), Math.max(this.size[1], 335)]);
         }
         this.setDirtyCanvas(true, true);
       } catch (error) {
