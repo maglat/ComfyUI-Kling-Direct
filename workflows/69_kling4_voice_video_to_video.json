@@ -170,7 +170,7 @@
         1,
         30
       ],
-      "title": "Choose stock or custom voice (Queue once to load dropdown)"
+      "title": "Choose stock/custom voice — automatically loaded"
     },
     {
       "id": 3,
@@ -380,7 +380,7 @@
         "Node name for S&R": "Note"
       },
       "widgets_values": [
-        "KLING 4.0 VOICE WORKFLOW — VIDEO TO VIDEO\n\n1) Set your Kling API key in Auth, or use KLING_API_KEY environment variable.\n2) In Voice Library choose 'Kling stock voices' or 'My custom voices'.\n3) Queue once to fetch voice names (the first queue may also generate a video). For risk-free browsing use workflow 64 first.\n4) After the library loads, a live voice dropdown appears. Select your voice and Queue again to apply it.\n5) Voice Library output voice_id is already connected to Video Studio.selected_voice_id.\n6) The first voice is referenced as @voice_1 in the prompt. Spoken text must be in quotation marks.\n7) Ensure duration and resolutions match your Kling API package. Video Studio uses the Kling 4.0 OMNI endpoint for voice references.\n8) Video is automatically downloaded by the Kling 4.0 REST node. Use video_file output to retrieve it.\n9) Provide a public MP4/MOV URL in base_video_url. For local files connect base_video_path via a loader and log in with the Kling CLI.\n\nNOTE: Generating video consumes Kling API units. Voice cloning is NOT supported by Kling 4.0 Flash."
+        "KLING 4.0 VOICE WORKFLOW — VIDEO TO VIDEO\n\n1) Set your Kling API key in Auth, or use KLING_API_KEY environment variable.\n2) In Voice Library choose 'Kling stock voices' or 'My custom voices'.\n3) The voices appear automatically when the workflow opens (no Queue needed).\n4) Select a voice from the dropdown and optionally preview it. Press Queue ONLY when ready to generate a video (this can incur API costs).\n5) Voice Library output voice_id is already connected to Video Studio.selected_voice_id.\n6) The first voice is referenced as @voice_1 in the prompt. Spoken text must be in quotation marks.\n7) Ensure duration and resolutions match your Kling API package. Video Studio uses the Kling 4.0 OMNI endpoint for voice references.\n8) Video is automatically downloaded by the Kling 4.0 REST node. Use video_file output to retrieve it.\n9) Provide a public MP4/MOV URL in base_video_url. For local files connect base_video_path via a loader and log in with the Kling CLI.\n\nNOTE: Generating video consumes Kling API units. Voice cloning is NOT supported by Kling 4.0 Flash."
       ],
       "title": "HOW TO USE — READ FIRST"
     }

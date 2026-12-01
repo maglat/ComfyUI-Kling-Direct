@@ -76,12 +76,17 @@ def _fetch_voices(auth, source, page_num=1, page_size=30):
         raise ValueError("Invalid voice source.")
     client = _client_from_auth(auth)
     rows = []
-    for kind, path in endpoints:
-        data = client._request("GET", path, params={"pageNum": page_num, "pageSize": page_size}, timeout=60)
-        for row in _voice_rows(data):
-            row["source"] = kind
-            rows.append(row)
-    return rows
+    try:
+        for kind, path in endpoints:
+            data = client._request("GET", path, params={"pageNum": page_num, "pageSize": page_size}, timeout=60)
+            for row in _voice_rows(data):
+                row["source"] = kind
+                rows.append(row)
+        return rows
+    finally:
+        close = getattr(client, "close", None)
+        if callable(close):
+            close()
 
 
 def _query_task(client, task_id):
@@ -296,7 +301,7 @@ class KlingVoiceLibrary:
             "source": (SOURCES, {"default": SOURCES[0]}),
             "choose_voice": ("STRING", {
                 "default": "1",
-                "tooltip": "Enter a 1-based row index or an exact voice name. Names/IDs are printed in server log and catalog_json.",
+                "tooltip": "Voice ID (id:...), exact voice name, or legacy 1-based index. The frontend loads choices without Queue.",
             }),
             "name_filter": ("STRING", {"default": ""}),
             "page_num": ("INT", {"default": 1, "min": 1, "max": 1000}),
@@ -309,18 +314,31 @@ class KlingVoiceLibrary:
     OUTPUT_NODE = True
 
     def list_and_select(self, auth, source, choose_voice="1", name_filter="", page_num=1, page_size=30):
-        rows = _fetch_voices(auth, source, int(page_num), int(page_size))
+        choice = str(choose_voice or "1").strip()
+        # The frontend saves a stable ID as "id:<voice_id>" (important for
+        # Kling's numeric IDs). A Queue should work even if page_size is 30.
+        # The official voice catalog supports a page size up to 1000.
+        use_stable_id = choice.startswith("id:")
+        rows = _fetch_voices(auth, source,
+                             1 if use_stable_id else int(page_num),
+                             1000 if use_stable_id else int(page_size))
         needle = str(name_filter or "").strip().casefold()
         if needle:
             rows = [r for r in rows if needle in r["voice_name"].casefold()]
         if not rows:
             raise ValueError("No matching voices. Try another page or source, or clear the name filter.")
-        print("[KLING VOICE LIBRARY] Available voices (selection starts at 1):")
-        for idx, row in enumerate(rows, 1):
-            print(f"  {idx}. {row['voice_name']} [{row['source']}] ID={row['voice_id']}"
-                  + (f" preview={row['trial_url']}" if row["trial_url"] else ""))
-        choice = str(choose_voice or "1").strip()
-        if choice.isdigit() and int(choice) > 0:
+        # No need to spam server logs with hundreds of official voices.
+        print(f"[KLING VOICE LIBRARY] Loaded {len(rows)} voices ({source}).")
+        if use_stable_id:
+            voice_id = _safe_id(choice[3:])
+            matches = [r for r in rows if r["voice_id"] == voice_id]
+            if len(matches) != 1:
+                raise ValueError(
+                    "The selected voice ID is unavailable in this Kling account/source. "
+                    "Refresh Voice Library or change source."
+                )
+            chosen = matches[0]
+        elif choice.isdigit() and int(choice) > 0:
             index = int(choice) - 1
             if index >= len(rows):
                 raise ValueError(f"Voice index {choice} is outside 1–{len(rows)}.")

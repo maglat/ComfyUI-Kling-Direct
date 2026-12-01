@@ -939,3 +939,8 @@ resized.
 ## Kling 4.0 Voice Studio (Stock + Custom Voices)
 
 Voice cloning, live official voice library, and audio-guided Kling Video 4.0 are now supported by the Kling Voice Studio integration. It includes a voice picker and six ComfyUI workflows for voice library browsing, custom voice creation, T2V, I2V, first/last frames and V2V. Read [Voice Studio setup and usage](docs/voice_studio.md).
+
+
+### Voice Library: no Queue needed to browse
+
+Open any Kling Voice Studio workflow and the **Kling stock/custom voices appear automatically** in a searchable dropdown. Change source or name filter, click **Listen to selected voice**, and select an ID; no generation request is sent until you explicitly Queue a video workflow. The read-only ComfyUI catalog API uses your connected Kling Auth node or server-side `KLING_API_KEY`. For troubleshooting, use the built-in **Refresh available voices** button. See [Voice Studio setup](docs/voice_studio.md).
