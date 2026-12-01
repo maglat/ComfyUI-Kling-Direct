@@ -1,0 +1,220 @@
+{
+  "id": "714b5ca2-a4ef-4f69-a953-6b443f289f0d",
+  "revision": 0,
+  "last_node_id": 3,
+  "last_link_id": 1,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Kling3Full_Auth",
+      "pos": [
+        60,
+        70
+      ],
+      "size": [
+        380,
+        190
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "api_key",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "api_key"
+          }
+        },
+        {
+          "name": "base_url",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "base_url"
+          }
+        },
+        {
+          "name": "debug",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "debug"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "auth",
+          "type": "KLING_AUTH",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Kling3Full_Auth"
+      },
+      "widgets_values": [
+        "",
+        "https://api-singapore.klingai.com",
+        false
+      ],
+      "title": "Kling API key (recommended: server environment variable KLING_API_KEY)"
+    },
+    {
+      "id": 2,
+      "type": "KlingVoiceLibrary",
+      "pos": [
+        520,
+        70
+      ],
+      "size": [
+        450,
+        295
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "auth",
+          "type": "KLING_AUTH",
+          "link": 1
+        },
+        {
+          "name": "source",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "source"
+          }
+        },
+        {
+          "name": "choose_voice",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "choose_voice"
+          }
+        },
+        {
+          "name": "name_filter",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "name_filter"
+          }
+        },
+        {
+          "name": "page_num",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "page_num"
+          }
+        },
+        {
+          "name": "page_size",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "page_size"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "voice_id",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        },
+        {
+          "name": "voice_name",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "trial_url",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "catalog_json",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "result_count",
+          "type": "INT",
+          "links": [],
+          "slot_index": 4
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KlingVoiceLibrary"
+      },
+      "widgets_values": [
+        "Kling stock voices",
+        "1",
+        "",
+        1,
+        30
+      ],
+      "title": "Choose stock or custom voice (Queue once to load dropdown)"
+    },
+    {
+      "id": 3,
+      "type": "Note",
+      "pos": [
+        40,
+        500
+      ],
+      "size": [
+        1470,
+        335
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "VOICE LIBRARY — OFFICIAL KLING STOCK + CUSTOM VOICES\n\n1) Enter Kling API key in the Auth node or set KLING_API_KEY on the ComfyUI server.\n2) Select 'Kling stock voices', 'My custom voices', or 'All voices'.\n3) Press Queue once. The server fetches LIVE voices via official Kling API (read-only).\n4) A 'Select stock/custom voice' dropdown appears in the Voice Library node.\n5) Pick a voice and Queue again to update the selected voice_id.\n6) Preview URL and selected voice ID appear in node info and ComfyUI logs.\n7) To generate videos, use workflow 66, 67, 68 or 69, or connect voice_id to any Kling 4.0 REST selected_voice_id socket.\n\nThe library itself does NOT create a video and does NOT clone any voice."
+      ],
+      "title": "HOW TO USE — READ FIRST"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "KLING_AUTH"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.72,
+      "offset": [
+        0,
+        80
+      ]
+    },
+    "title": "64 - Kling Voice Library Browser"
+  },
+  "version": 0.4
+}

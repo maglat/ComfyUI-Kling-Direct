@@ -1,0 +1,563 @@
+{
+  "id": "714b5ca2-a4ef-4f69-a953-6b443f289f0d",
+  "revision": 0,
+  "last_node_id": 7,
+  "last_link_id": 6,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Kling3Full_Auth",
+      "pos": [
+        60,
+        70
+      ],
+      "size": [
+        380,
+        190
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "api_key",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "api_key"
+          }
+        },
+        {
+          "name": "base_url",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "base_url"
+          }
+        },
+        {
+          "name": "debug",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "debug"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "auth",
+          "type": "KLING_AUTH",
+          "links": [
+            1,
+            2
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Kling3Full_Auth"
+      },
+      "widgets_values": [
+        "",
+        "https://api-singapore.klingai.com",
+        false
+      ],
+      "title": "Kling API key (recommended: server environment variable KLING_API_KEY)"
+    },
+    {
+      "id": 2,
+      "type": "KlingVoiceLibrary",
+      "pos": [
+        520,
+        70
+      ],
+      "size": [
+        450,
+        295
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "auth",
+          "type": "KLING_AUTH",
+          "link": 1
+        },
+        {
+          "name": "source",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "source"
+          }
+        },
+        {
+          "name": "choose_voice",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "choose_voice"
+          }
+        },
+        {
+          "name": "name_filter",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "name_filter"
+          }
+        },
+        {
+          "name": "page_num",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "page_num"
+          }
+        },
+        {
+          "name": "page_size",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "page_size"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "voice_id",
+          "type": "STRING",
+          "links": [
+            3
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "voice_name",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "trial_url",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "catalog_json",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "result_count",
+          "type": "INT",
+          "links": [],
+          "slot_index": 4
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KlingVoiceLibrary"
+      },
+      "widgets_values": [
+        "Kling stock voices",
+        "1",
+        "",
+        1,
+        30
+      ],
+      "title": "Choose stock or custom voice (Queue once to load dropdown)"
+    },
+    {
+      "id": 3,
+      "type": "KlingVoiceVideoStudio",
+      "pos": [
+        1050,
+        70
+      ],
+      "size": [
+        575,
+        470
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "auth",
+          "type": "KLING_AUTH",
+          "link": 2
+        },
+        {
+          "name": "mode",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "mode"
+          }
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "prompt"
+          }
+        },
+        {
+          "name": "resolution",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "resolution"
+          }
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "aspect_ratio"
+          }
+        },
+        {
+          "name": "duration",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "duration"
+          }
+        },
+        {
+          "name": "base_video_url",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "base_video_url"
+          }
+        },
+        {
+          "name": "require_selected_voice",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "require_selected_voice"
+          }
+        },
+        {
+          "name": "watermark",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "watermark"
+          }
+        },
+        {
+          "name": "selected_voice_id",
+          "type": "STRING",
+          "link": 3
+        },
+        {
+          "name": "first_frame",
+          "type": "IMAGE",
+          "link": 5
+        },
+        {
+          "name": "last_frame",
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "name": "base_video_path",
+          "type": "STRING",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "IMAGE",
+          "links": [
+            4
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "video_file",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "url",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "task_id",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 4
+        },
+        {
+          "name": "metadata_json",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 5
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KlingVoiceVideoStudio"
+      },
+      "widgets_values": [
+        "First + Last Frame",
+        "Premium lingerie fashion campaign, elegant adult female narrator speaking with voice profile @voice_1: \"Confidence begins with comfort.\" Natural lighting, cinematic camera movement, sophisticated fashion advertising.",
+        "1080p",
+        "adaptive",
+        10,
+        "",
+        true,
+        false
+      ],
+      "title": "Kling 4.0 — First + Last Frame with selected stock/custom voice"
+    },
+    {
+      "id": 4,
+      "type": "PreviewImage",
+      "pos": [
+        1700,
+        70
+      ],
+      "size": [
+        390,
+        290
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": [],
+      "title": "Preview generated video frames"
+    },
+    {
+      "id": 5,
+      "type": "LoadImage",
+      "pos": [
+        1050,
+        635
+      ],
+      "size": [
+        380,
+        270
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "image"
+          }
+        },
+        {
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "link": null,
+          "widget": {
+            "name": "upload"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            5
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "First frame (select an image)"
+    },
+    {
+      "id": 6,
+      "type": "LoadImage",
+      "pos": [
+        1510,
+        635
+      ],
+      "size": [
+        380,
+        270
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "image"
+          }
+        },
+        {
+          "name": "upload",
+          "type": "IMAGEUPLOAD",
+          "link": null,
+          "widget": {
+            "name": "upload"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "Last frame (select an image)"
+    },
+    {
+      "id": 7,
+      "type": "Note",
+      "pos": [
+        40,
+        1040
+      ],
+      "size": [
+        2040,
+        415
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "KLING 4.0 VOICE WORKFLOW — FIRST + LAST FRAME\n\n1) Set your Kling API key in Auth, or use KLING_API_KEY environment variable.\n2) In Voice Library choose 'Kling stock voices' or 'My custom voices'.\n3) Queue once to fetch voice names (the first queue may also generate a video). For risk-free browsing use workflow 64 first.\n4) After the library loads, a live voice dropdown appears. Select your voice and Queue again to apply it.\n5) Voice Library output voice_id is already connected to Video Studio.selected_voice_id.\n6) The first voice is referenced as @voice_1 in the prompt. Spoken text must be in quotation marks.\n7) Ensure duration and resolutions match your Kling API package. Video Studio uses the Kling 4.0 OMNI endpoint for voice references.\n8) Video is automatically downloaded by the Kling 4.0 REST node. Use video_file output to retrieve it.\n9) Select BOTH input images for start and end frames.\n\nNOTE: Generating video consumes Kling API units. Voice cloning is NOT supported by Kling 4.0 Flash."
+      ],
+      "title": "HOW TO USE — READ FIRST"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "KLING_AUTH"
+    ],
+    [
+      2,
+      1,
+      0,
+      3,
+      0,
+      "KLING_AUTH"
+    ],
+    [
+      3,
+      2,
+      0,
+      3,
+      9,
+      "STRING"
+    ],
+    [
+      4,
+      3,
+      0,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      5,
+      0,
+      3,
+      10,
+      "IMAGE"
+    ],
+    [
+      6,
+      6,
+      0,
+      3,
+      11,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.72,
+      "offset": [
+        0,
+        80
+      ]
+    },
+    "title": "Kling 4.0 Voice First + Last Frame"
+  },
+  "version": 0.4
+}
