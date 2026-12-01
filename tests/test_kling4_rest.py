@@ -310,3 +310,55 @@ def test_official_upload_video_explains_cli_login_requirement(monkeypatch):
     )
     with pytest.raises(k4.Kling3APIError, match="kling login"):
         k4._official_upload_video({"api_key": "rest-key"}, "/tmp/reference.mp4")
+
+
+
+def test_rest_video_autoprepares_258x359_input_and_keeps_good_image(monkeypatch):
+    shapes = []
+    monkeypatch.setattr(k4, "tensor_to_base64_string",
+                        lambda image: shapes.append(tuple(image.shape)) or "YWJj")
+    small = torch.ones((1,359,258,3), dtype=torch.float32)
+    good = torch.ones((1,360,360,3), dtype=torch.float32)
+    assert k4._encode_image(small, "first_frame") == "YWJj"
+    assert k4._encode_image(good, "last_frame") == "YWJj"
+    assert shapes == [(1,418,300,3), (1,360,360,3)]
+
+
+def test_rest_i2v_prepares_all_keyframes_before_api(monkeypatch):
+    captured = {}
+    _patch_network(monkeypatch, captured)
+    dimensions = []
+    monkeypatch.setattr(k4,"tensor_to_base64_string",
+                        lambda img: dimensions.append(tuple(img.shape)) or "YWJj")
+    small = torch.ones((1,359,258,3), dtype=torch.float32)
+    k4.Kling4REST_ImageToVideo().generate(
+        {"api_key":"test"},"Use @image_1 @image_2 @image_3",
+        "720p",5,False,"","", first_frame=small,
+        middle_frame_1=small, last_frame=small)
+    assert len(dimensions) == 3
+    assert all(shape[1] >= 300 and shape[2] >= 300 for shape in dimensions)
+    assert [row["type"] for row in captured["body"]["contents"][1:]] == [
+        "first_frame","middle_frame","last_frame"
+    ]
+
+
+def test_rest_omni_prepares_reference_before_api(monkeypatch):
+    captured = {}
+    _patch_network(monkeypatch, captured)
+    shapes = []
+    monkeypatch.setattr(k4,"tensor_to_base64_string",
+                        lambda img: shapes.append(tuple(img.shape)) or "YWJj")
+    k4.Kling4REST_OmniVideo().generate(
+        {"api_key":"test"}, "Use @image_1", "720p", "adaptive", 5,
+        "", "", "", "", False, "", "",
+        refer_image_1=torch.ones((1,359,258,3)))
+    assert shapes == [(1,418,300,3)]
+
+
+def test_rest_video_rejects_placeholder_before_paid_request(monkeypatch):
+    monkeypatch.setattr(k4, "_client_from_auth",
+                        lambda auth: pytest.fail("A paid API request was attempted"))
+    with pytest.raises(ValueError,match="placeholder"):
+        k4.Kling4REST_ImageToVideo().generate(
+            {"api_key":"test"}, "test", "720p", 5, False, "", "",
+            first_frame=torch.zeros((1,1,1,3)))

@@ -22,6 +22,11 @@ import torch
 from PIL import Image
 
 try:
+    from .shared.image_preflight import prepare_kling4_image
+except ImportError:
+    from shared.image_preflight import prepare_kling4_image
+
+try:
     from .kling_nodes import download_to_output, load_audio_to_tensor, load_video_to_tensor
 except ImportError:
     from kling_nodes import download_to_output, load_audio_to_tensor, load_video_to_tensor
@@ -385,6 +390,12 @@ def _save_image(image: torch.Tensor, path: Path) -> None:
     if arr.shape[-1] == 4:
         arr = arr[..., :3]
     Image.fromarray(arr, mode="RGB").save(path, format="PNG")
+
+
+def _save_kling4_image(image: torch.Tensor, path: Path) -> None:
+    """Save a video-4.0 input after shared CPU preflight (no API calls)."""
+    prepared = prepare_kling4_image(image, path.stem)
+    _save_image(prepared, path)
 
 
 def _generation_id(payload: Dict[str, Any]) -> str:
@@ -822,7 +833,7 @@ class Kling4CLI_ImageToVideo:
         with tempfile.TemporaryDirectory(prefix="kling4-") as tmp:
             root = Path(tmp)
             first_path = root / "first.png"
-            _save_image(first_frame, first_path)
+            _save_kling4_image(first_frame, first_path)
             cmd = [
                 "image_to_video",
                 "--model",
@@ -849,7 +860,7 @@ class Kling4CLI_ImageToVideo:
                         % (model, i, input_names)
                     )
                 path = root / ("keyframe_%d.png" % i)
-                _save_image(image, path)
+                _save_kling4_image(image, path)
                 cmd += ["--input", "%s=%s" % (slot, path)]
 
             if tail_frame is not None:
@@ -859,7 +870,7 @@ class Kling4CLI_ImageToVideo:
                         "Declared inputs: %s" % (model, input_names)
                     )
                 tail_path = root / "tail.png"
-                _save_image(tail_frame, tail_path)
+                _save_kling4_image(tail_frame, tail_path)
                 cmd += [
                     "--input",
                     "%s=%s" % (tail_name, tail_path),
@@ -1058,7 +1069,7 @@ class Kling4CLI_OmniReference:
             cmd = ["omni_ref_video", "--model", model]
             for i, image in enumerate(images, 1):
                 path = root / ("ref_%d.png" % i)
-                _save_image(image, path)
+                _save_kling4_image(image, path)
                 cmd += ["--image", str(path)]
             for ref in videos:
                 cmd += ["--video", ref]

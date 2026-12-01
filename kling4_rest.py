@@ -21,6 +21,11 @@ from urllib.parse import urlparse
 import torch
 
 try:
+    from .shared.image_preflight import prepare_kling4_image
+except ImportError:
+    from shared.image_preflight import prepare_kling4_image
+
+try:
     from .kling_nodes import tensor_to_base64_string
     from .kling4_cli import Kling4CLIError, _run_cli
     from .kling3_full import (
@@ -99,9 +104,12 @@ def _validate_image(image: torch.Tensor, label: str) -> None:
 
 
 def _encode_image(image: torch.Tensor, label: str) -> str:
-    _validate_image(image, label)
-    # Existing helper keeps payloads comfortably below Kling's 30 MB image limit.
-    return tensor_to_base64_string(image)
+    # First/middle/last frames and Omni references all pass through this
+    # CPU-only preflight BEFORE creating any billable Kling video task.
+    prepared = prepare_kling4_image(image, label)
+    _validate_image(prepared, label)
+    # Existing encoder PNG/JPEG fallback controls upload size.
+    return tensor_to_base64_string(prepared)
 
 
 def _parse_string_ids(raw: str, max_count: int, label: str) -> List[str]:

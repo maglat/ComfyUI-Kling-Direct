@@ -1,0 +1,422 @@
+{
+  "id": "f4f63976-ecdb-491d-8ed6-7ac74b9a2c62",
+  "revision": 0,
+  "last_node_id": 7,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Kling3Full_Auth",
+      "pos": [
+        50,
+        90
+      ],
+      "size": [
+        390,
+        180
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "api_key",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "api_key"
+          }
+        },
+        {
+          "name": "base_url",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "base_url"
+          }
+        },
+        {
+          "name": "debug",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "debug"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "auth",
+          "type": "KLING_AUTH",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Kling3Full_Auth"
+      },
+      "widgets_values": [
+        "",
+        "https://api-singapore.klingai.com",
+        false
+      ],
+      "title": "01 API key (or server KLING_API_KEY)"
+    },
+    {
+      "id": 2,
+      "type": "LoadImage",
+      "pos": [
+        50,
+        340
+      ],
+      "size": [
+        390,
+        315
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "image"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "02 Main image — person (@image_1)"
+    },
+    {
+      "id": 3,
+      "type": "LoadImage",
+      "pos": [
+        50,
+        735
+      ],
+      "size": [
+        390,
+        315
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "image"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            3
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "03 Reference — product (@image_2)"
+    },
+    {
+      "id": 4,
+      "type": "KlingImage4Preview_ImageEdit",
+      "pos": [
+        550,
+        175
+      ],
+      "size": [
+        550,
+        450
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "auth",
+          "type": "KLING_AUTH",
+          "link": 1
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "name": "reference_2",
+          "type": "IMAGE",
+          "link": 3
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "prompt"
+          }
+        },
+        {
+          "name": "resolution",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "resolution"
+          }
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "aspect_ratio"
+          }
+        },
+        {
+          "name": "n",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "n"
+          }
+        },
+        {
+          "name": "enable_unverified_rest_preview",
+          "type": "COMBO",
+          "link": null,
+          "widget": {
+            "name": "enable_unverified_rest_preview"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            4,
+            5
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "urls_json",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "task_id",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 2
+        },
+        {
+          "name": "metadata_json",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 3
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KlingImage4Preview_ImageEdit"
+      },
+      "widgets_values": [
+        "Dress the adult woman in @image_1 with the exact bra shown in @image_2. Preserve her facial identity, pose, skin texture, lighting and body proportions. Preserve the bra's silhouette, straps, material texture, color, lace and stitching. Photorealistic premium lingerie campaign photograph, natural studio lighting, realistic fabric fit, polished fashion editorial composition. Do not modify the product design or add logos.",
+        "2k",
+        "auto",
+        1,
+        "BLOCKED - do not send API request"
+      ],
+      "title": "04 Kling 4.0 Image Edit — reference sizes automatically fixed"
+    },
+    {
+      "id": 5,
+      "type": "PreviewImage",
+      "pos": [
+        1205,
+        175
+      ],
+      "size": [
+        420,
+        300
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": [],
+      "title": "05 Preview result"
+    },
+    {
+      "id": 6,
+      "type": "SaveImage",
+      "pos": [
+        1205,
+        555
+      ],
+      "size": [
+        420,
+        160
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 5
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "filename_prefix"
+          }
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "Kling4_Image/ImageEdit_TwoRefs"
+      ],
+      "title": "06 Save result"
+    },
+    {
+      "id": 7,
+      "type": "Note",
+      "pos": [
+        540,
+        795
+      ],
+      "size": [
+        1090,
+        330
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "KLING 4.0 IMAGE EDIT — TWO REFERENCES (NO IMAGE CONVEYOR)\n\n1. Select the adult model / source photograph in Load Image 02.\n2. Select the product photograph in Load Image 03.\n3. Set your own API key in Auth, or use the server environment variable KLING_API_KEY. Never share embedded API keys in workflows.\n4. Review the prompt and choose 2k + n=1 for a low-cost trial.\n5. The plugin now automatically upscales images smaller than 300px (and pads extreme aspect ratios) before calling Kling.\n6. Change BLOCKED to ALLOW only when ready for a potentially billable API call.\n7. Press Queue. The result is previewed and saved automatically.\n\nThis simple sample avoids Image Conveyor's separate pending-image validation logic. It uses no real API key."
+      ],
+      "title": "README — initial two-image test"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      4,
+      0,
+      "KLING_AUTH"
+    ],
+    [
+      2,
+      2,
+      0,
+      4,
+      1,
+      "IMAGE"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      2,
+      "IMAGE"
+    ],
+    [
+      4,
+      4,
+      0,
+      5,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      4,
+      0,
+      6,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.8,
+      "offset": [
+        0,
+        20
+      ]
+    },
+    "title": "Kling Image 4.0 — Simple Image Edit with Two References",
+    "description": "Image Edit two-image template with automatically prepared references, no Image Conveyor, no stored API key."
+  },
+  "version": 0.4
+}

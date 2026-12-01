@@ -126,3 +126,25 @@ def test_advanced_args_cannot_override_transport_controls():
     cmd = []
     with pytest.raises(ValueError):
         k4._append_advanced_args(cmd, "--model bad")
+
+
+
+def test_kling4_cli_autoprepares_small_frame_as_local_png(tmp_path):
+    from PIL import Image
+    path = tmp_path / "frame.png"
+    k4._save_kling4_image(torch.ones((1,359,258,3)), path)
+    with Image.open(path) as output:
+        assert output.size == (300,418)
+
+
+def test_kling4_cli_preserves_valid_frame(tmp_path):
+    from PIL import Image
+    path = tmp_path / "frame.png"
+    k4._save_kling4_image(torch.zeros((1,360,480,3)), path)
+    with Image.open(path) as output:
+        assert output.size == (480,360)
+
+
+def test_kling4_cli_rejects_placeholder_before_generation(tmp_path):
+    with pytest.raises(ValueError,match="placeholder"):
+        k4._save_kling4_image(torch.zeros((1,1,1,3)),tmp_path / "frame.png")

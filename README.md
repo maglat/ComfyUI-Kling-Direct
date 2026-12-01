@@ -28,9 +28,9 @@ As of **2026-10-26** the public Kling product/API split is:
 | Image | Kling Image 3.0 | Yes |
 | Image | Kling Image 3.0 Omni | Yes |
 | Image | Kling Image O1 | Yes |
-| Image | Kling Image 4.0 | **Not officially released yet** |
+| Image | Kling Image 4.0 | **Released 2026-11-18. Native REST contract NOT publicly verified**; experimental preview nodes on this branch |
 
-Kling 4.0 is currently a **video-generation family**. Kling has not publicly released a production Image 4.0 model/API at the time of this update.
+Kling Image 4.0 has been publicly released. Kling's Nov 18 announcement says it is available via API for developers, but the native Image 4.0 REST endpoint/schema and entitlement for existing API keys are not yet independently verified. The REST preview nodes are deliberately opt-in and may need changes.
 
 The new Image CLI nodes are deliberately **not hard-coded to Image 3.0**. They validate the model name against the live output of `kling who_am_i`. If Kling later exposes a model such as `kling-image-v4_0`, the same nodes can use it without waiting for another hard-coded dropdown update.
 
@@ -733,3 +733,204 @@ https://github.com/maglat/ComfyUI-Kling-Direct
 # License
 
 MIT - see `LICENSE`.
+
+
+## Experimental Kling Image 4.0 REST nodes (feature branch only, November 18, 2026)
+
+Four opt-in nodes have been added: **Text to Image**, **Image Edit** (up to 10 references),
+**Image Series** (2–10 / auto), and **Long Image** (e-commerce/webpage).
+They accept the existing `KLING_AUTH` output and use the provider-native field naming
+reported by Picsart: `result_type`, `image_list`, `series_amount`, etc.
+**IMPORTANT: the route `/v1/images/kling-v4-image` is an unverified inference from
+Picsart's `kling/v1/images/kling-v4-image` provider-native workflow, not an
+endpoint published by Kling.** The response task format and Base64 reference
+handling are also unverified. The nodes refuse to submit until the
+`enable_unverified_rest_preview` checkbox is enabled. Do not activate on
+production/paid workflows before Kling publishes or confirms the contract.
+This branch does not change any existing Kling 3.0/4.0 production nodes.
+
+Sources: https://kling.ai/blog/kling-image-4-stunningly-realistic-sharp-precise ;
+https://kling.ai/document-api/apiReference/model/imageGeneration ;
+https://picsart.com/api-platform/models/kling-image-4.0 .
+
+
+### Preview request switch visibility (2026-11-18)
+
+The four experimental Image 4.0 REST nodes now expose an explicit **dropdown**
+`enable_unverified_rest_preview` with `BLOCKED - do not send API request`
+(default) and `ALLOW - send unverified REST test request`. This replaces the
+BOOLEAN control that some ComfyUI frontends did not render. Restart ComfyUI,
+hard-refresh the browser, **remove the old node and add it again** so its widget
+schema is recreated, then consciously select the ALLOW mode only if you accept
+an unverified potentially billable call. This is NOT confirmation that the
+native Image 4.0 endpoint or request schema works.
+
+
+## 2026-11-18: Kling Image 4.0 official API routes and request fix
+
+Kling's **official 2026-11-17 API release notes** identify:
+
+- `POST /image-generation/kling-4.0` for single images, edits and series.
+- `POST /long-image-generation/kling-4.0` for e-commerce/webpage long image.
+- `GET /tasks?task_ids=<id>` for status and output URLs.
+
+The earlier preview assumption `/v1/images/kling-v4-image` was incorrect (HTTP 404).
+The four existing node IDs are retained to preserve saved workflows. Request
+payloads now have `contents` (prompt and optional `refer_image` inputs) and
+`settings` (resolution, aspect, result type, number of images or long-image skill).
+Normal API-key Bearer authentication is retained. The `ALLOW` opt-in dropdown
+is retained for backwards compatibility, to prevent surprise paid requests.
+
+Full native request execution and API-key entitlement have **not** yet been
+verified with an authenticated Kling account; do a single 2k, n=1 test first.
+Kling charges for reference inputs as well as output images. Older general
+image resource packs may not cover Image 4.0; check your account balance.
+
+Official release notes: https://kling.ai/document-api/updates/api
+Provider-native schema example (third party, not Kling's developer reference):
+https://api-cn.apimaster.ai/docs/en/api/images/kling-image-4.0
+
+
+## 2026-11-18: Multi-image section output for Long Image
+
+The **Kling Image 4.0 REST - Long Image** node now has a fifth output,
+`sections` (ComfyUI IMAGE batch), while keeping its original four
+outputs and their indexes unchanged. A new optional `section_count`
+control selects 2–18 equal-height full-width slices (default 6).
+Connect `sections` to ComfyUI's `Save Image` node to export separate
+numbered image files. `image` still returns the full tall page.
+
+Kling's Long Image API produces one tall composition. The sections
+are **local crops of that image**, not multiple independently generated
+pictures or semantically isolated layers. The last slice is edge-padded
+by up to `section_count-1` rows so ComfyUI can batch equal-sized images.
+
+The new **Kling Image 4.0 - Split Long Image (Local)** utility node
+takes any previously generated IMAGE and outputs the same sections
+batch without calling Kling. Changing the section count there
+does **not** spend additional API credits. This is recommended for
+experimenting with crop count and Save Image settings.
+
+Older saved Long Image workflows should retain their original output
+links (ports 0–3). Refresh ComfyUI/recreate the node to expose the new
+`sections` port and optional control. The existing Image Edit, Series,
+and Video nodes are unchanged.
+
+
+## Kling CPU Layer Tools (optional, no GPU or extra API)
+
+Five nodes are integrated directly into this extension in the
+`Kling CPU Layer Tools` category:
+
+- **Remove Background**: free CPU model via rembg, returns RGB cutout + MASK.
+- **Extract Layer from Mask**: separate original IMAGE into an RGB layer + MASK.
+- **Move Layer**: offset a masked layer by X/Y pixels.
+- **Inpaint Background (OpenCV)**: approximate the hidden pixels underneath
+  the original object; not photorealistic for large or complex regions.
+- **Composite Layers**: overlay up to four image + mask pairs on a background.
+
+The last four run using the repository's existing dependencies. For automatic
+foreground masking, install the optional rembg CPU packages into the **same**
+Python environment that runs ComfyUI:
+
+```bash
+cd /root/comfyui/custom_nodes/ComfyUI-Kling-Direct
+/root/comfyui/venv/bin/python -m pip install -r requirements-cpu-layers.txt
+```
+
+Then restart ComfyUI. The first rembg run may download model weights; after
+that, inference runs on CPU. This is not a Kling/Image 4 proprietary layer
+API: it performs standard RGB/mask operations. Extracted objects have
+separate masks (not Photoshop-compatible vector layers), automatic text
+editing isn't provided, and missing background details must be approximated.
+
+Example: `workflows/61_kling_cpu_layer_editor_example.json`.
+Select a local Kling output in Load Image before queuing. There are no keys
+or API calls in this example.
+
+
+## Easy Layers: visual editing with two clicks (recommended)
+
+Use the new **Kling - Easy Layers (Visual Editor)** node instead of wiring
+Remove Background → Extract Layer → Move Layer → Inpaint → Composite by hand.
+It integrates with ComfyUI's native **Create Layered Image** compositor.
+
+Workflow: `workflows/62_kling_easy_layers_visual_editor.json`.
+
+1. Choose an existing image using Load Image (or an Image 4.0 output).
+2. Run **Kling - Easy Layers** in **Auto: product/person (CPU)** mode.
+3. Open the native compositor's visual editor and drag/move/scale/hide the
+   isolated object; save the composition.
+4. Queue again, and the Save Image node writes the edited result.
+
+The Easy Layers node returns `LAYERS` (native version-1 layer document),
+a preview IMAGE, and a `MASK` (1=foreground selection).
+The compositor receives two named layers: an approximated background and an
+independently movable foreground. Its mask uses 1=transparent, the reverse of
+this node's selection output. Use **Manual: painted mask** and connect a painted
+Load Image MASK when the automatic CPU model selects the wrong object.
+
+For Image Series IMAGE batches, optional `image_number` selects one frame
+(1-based) to edit. It does not resend a generation request.
+
+Automatic segmentation requires the **optional** rembg/onnxruntime CPU packages
+(`requirements-cpu-layers.txt`); manual selection works without rembg.
+The OpenCV background repair is approximate and can look artificial in large
+or complex areas. Only foreground/background raster separation is provided;
+it does not create true editable text, vector, or separate individual objects.
+
+The native visual editor is provided by ComfyUI 0.31+ through the
+`ImageCompositor` node, displayed as "Create Layered Image". If the node is
+missing, update your local ComfyUI and frontend. No custom frontend JS is used.
+
+
+## 2026-12-01: Image 4.0 references auto-prepared (Image Edit / Series / Long)
+
+Kling's Image 4.0 API requires each reference to have **both dimensions
+>=300px**, aspect ratio **2:5–5:2**, and file size **<=30 MB**.
+Previously the Image Edit node failed locally if an image was too small.
+Now every real reference connected to our Image 4.0 nodes is automatically
+prepared **before** the paid request:
+- Upscale under-sized images proportionally (e.g. 258x359 -> 300x418).
+- Downscale very large references to a local 4096px maximum long edge.
+- For extreme aspect ratios, pad the edges without cropping content.
+- Log actual original and prepared dimensions.
+- Ignore empty optional inputs returned as Python `None` by Image Conveyor.
+- Reject 1-8px placeholder images with a clear error instead of sending
+  blank references and potentially incurring API charges.
+
+Input slot order is preserved for connected images, and IDs are compacted
+(`@image_1`, `@image_2`, ...). **A valid reference is never silently
+discarded**. Upscaling increases dimensions, not genuine image detail.
+Use original high-resolution product photos whenever possible.
+
+For easier diagnosis, a simple two-image edit workflow is provided in
+`workflows/63_kling4_image_edit_two_references.json`.
+This sample bypasses Image Conveyor to avoid its separate queue-state errors.
+
+Official input specs: https://kling.ai/document-api/api/image/4-0
+
+
+## 2026-12-01: Automatic input image preparation for Kling Video 4.0
+
+Kling Video 4.0 REST, legacy CLI and dynamic CLI workflows now automatically
+prepare connected ComfyUI IMAGE inputs to meet Kling's minimum 300x300px
+reference dimensions and 2:5–5:2 aspect-ratio limits. This covers:
+
+- Image-to-Video: first frame, up to 8 middle/keyframes, last/tail frame
+- Omni Video: keyframes and all connected image references
+- Dynamic Video CLI: image-based slots when the selected model is Kling 4.0
+
+A shared local CPU preprocessor (`shared/image_preflight.py`) is also used by
+Kling Image 4.0 Image Edit/Series/Long Image reference inputs.
+Small images are **upscaled proportionally**, oversized images are resized to
+a local max long edge of 4096px, and extreme ratios are **edge-padded instead
+of cropped**, preserving the full garment, model and logos. Valid images
+are otherwise unchanged; 1–8px placeholder inputs are rejected with a clear
+error before a billable generation request.
+
+This is image-size adjustment, not AI super-resolution: it cannot restore
+missing details from low-resolution source photographs. No new ComfyUI nodes
+or paid API calls are required, and older non-4.0 dynamic video model behavior
+is unchanged. Already generated video files and external video URLs are not
+resized.

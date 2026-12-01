@@ -30,6 +30,7 @@ try:
         _parse_elements_json,
         _run_cli,
         _save_image,
+        _save_kling4_image,
         _who_am_i,
     )
 except ImportError:
@@ -49,8 +50,24 @@ except ImportError:
         _parse_elements_json,
         _run_cli,
         _save_image,
+        _save_kling4_image,
         _who_am_i,
     )
+
+
+def _is_kling4_video_model(model: str) -> bool:
+    """Apply 300px preflight only when dynamic CLI is running Kling 4.0."""
+    value = str(model or "").lower()
+    return "kling" in value and any(
+        tag in value for tag in ("v4_0", "v4.0", "kling-4.0", "kling_4_0")
+    )
+
+
+def _save_dynamic_video_image(image, path: Path, model: str) -> None:
+    if _is_kling4_video_model(model):
+        _save_kling4_image(image, path)
+    else:
+        _save_image(image, path)
 
 
 VIDEO_COMMANDS = (
@@ -555,7 +572,7 @@ class KlingVideoCLI_ImageToVideo:
                         "Declared inputs: %s" % (model, _declared_inputs(spec))
                     )
                 path = root / "first.png"
-                _save_image(first_frame, path)
+                _save_dynamic_video_image(first_frame, path, model)
                 cmd += ["--input", "%s=%s" % (slot, path)]
                 used.add(slot)
 
@@ -578,7 +595,7 @@ class KlingVideoCLI_ImageToVideo:
                         % (model, index, _declared_inputs(spec))
                     )
                 path = root / ("keyframe_%02d.png" % index)
-                _save_image(image, path)
+                _save_dynamic_video_image(image, path, model)
                 cmd += ["--input", "%s=%s" % (slot, path)]
                 used.add(slot)
 
@@ -594,7 +611,7 @@ class KlingVideoCLI_ImageToVideo:
                         "Declared inputs: %s" % (model, _declared_inputs(spec))
                     )
                 path = root / "tail.png"
-                _save_image(tail_frame, path)
+                _save_dynamic_video_image(tail_frame, path, model)
                 cmd += ["--input", "%s=%s" % (slot, path)]
                 used.add(slot)
 
@@ -739,7 +756,7 @@ class KlingVideoCLI_OmniReference:
 
             for index, image in enumerate(images, 1):
                 path = root / ("reference_%02d.png" % index)
-                _save_image(image, path)
+                _save_dynamic_video_image(image, path, model)
                 cmd += ["--image", str(path)]
 
             for ref in videos:
@@ -846,7 +863,7 @@ class KlingVideoCLI_MotionControl:
 
         with tempfile.TemporaryDirectory(prefix="kling-motion-") as tmp:
             image_path = Path(tmp) / "subject.png"
-            _save_image(subject_image, image_path)
+            _save_dynamic_video_image(subject_image, image_path, model)
             cmd = ["motion_control", "--model", model, "--image", str(image_path)]
             if video:
                 cmd += ["--video", video]

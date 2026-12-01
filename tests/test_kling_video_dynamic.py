@@ -453,3 +453,22 @@ def test_element_binding_requires_id_bindname_and_type():
         '[{"id":"123","bindName":"hero","type":"character"}]'
     )
     assert parsed[0]["type"] == "character"
+
+
+
+def test_dynamic_video_4_input_uses_300px_preflight(tmp_path):
+    from PIL import Image
+    path = tmp_path / "frame.png"
+    sample = torch.ones((1,359,258,3))
+    kv._save_dynamic_video_image(sample,path,"kling-video-v4_0")
+    with Image.open(path) as result:
+        assert result.size == (300,418)
+
+
+def test_dynamic_video_non_v4_preserves_legacy_input_size(tmp_path):
+    from PIL import Image
+    path = tmp_path / "frame.png"
+    sample = torch.ones((1,359,258,3))
+    kv._save_dynamic_video_image(sample,path,"kling-video-v3_0")
+    with Image.open(path) as result:
+        assert result.size == (258,359)
