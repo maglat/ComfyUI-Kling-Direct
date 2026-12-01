@@ -315,13 +315,21 @@ class KlingVoiceLibrary:
 
     def list_and_select(self, auth, source, choose_voice="1", name_filter="", page_num=1, page_size=30):
         choice = str(choose_voice or "1").strip()
-        # The frontend saves a stable ID as "id:<voice_id>" (important for
-        # Kling's numeric IDs). A Queue should work even if page_size is 30.
-        # The official voice catalog supports a page size up to 1000.
+        # The frontend already queried the official voice API and saved a
+        # stable ID. A video Queue must not list stock/custom voices again:
+        # one of those GET endpoints may be unavailable for this account.
+        # Only the Omni video generation API needs the selected voice ID.
         use_stable_id = choice.startswith("id:")
-        rows = _fetch_voices(auth, source,
-                             1 if use_stable_id else int(page_num),
-                             1000 if use_stable_id else int(page_size))
+        if use_stable_id:
+            voice_id = _safe_id(choice[3:])
+            if not voice_id:
+                raise ValueError("Selected voice_id is empty. Choose a voice from the dropdown.")
+            result = (voice_id, voice_id, "", "[]", 1)
+            return {"result": result, "ui": {
+                "voice_result": [json.dumps({"voice_id": voice_id, "voice_name": voice_id,
+                                             "trial_url": ""}, ensure_ascii=False)]
+            }}
+        rows = _fetch_voices(auth, source, int(page_num), int(page_size))
         needle = str(name_filter or "").strip().casefold()
         if needle:
             rows = [r for r in rows if needle in r["voice_name"].casefold()]
@@ -329,16 +337,7 @@ class KlingVoiceLibrary:
             raise ValueError("No matching voices. Try another page or source, or clear the name filter.")
         # No need to spam server logs with hundreds of official voices.
         print(f"[KLING VOICE LIBRARY] Loaded {len(rows)} voices ({source}).")
-        if use_stable_id:
-            voice_id = _safe_id(choice[3:])
-            matches = [r for r in rows if r["voice_id"] == voice_id]
-            if len(matches) != 1:
-                raise ValueError(
-                    "The selected voice ID is unavailable in this Kling account/source. "
-                    "Refresh Voice Library or change source."
-                )
-            chosen = matches[0]
-        elif choice.isdigit() and int(choice) > 0:
+        if choice.isdigit() and int(choice) > 0:
             index = int(choice) - 1
             if index >= len(rows):
                 raise ValueError(f"Voice index {choice} is outside 1–{len(rows)}.")

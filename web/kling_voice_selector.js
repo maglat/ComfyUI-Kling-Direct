@@ -151,19 +151,32 @@ async function fetchVoices(node, refresh = false) {
       throw new Error("Invalid response from ComfyUI Voice Library endpoint.");
     }
     if (!response.ok) {
-      throw new Error(String(payload?.error || "Could not load Kling voices."));
+      const issues = Array.isArray(payload?.warnings) ? payload.warnings : [];
+      const codes = issues.map(issue => {
+        const label = issue.source === "stock" ? "Stock" : "Custom";
+        const code = issue.service_code != null ? "/" + issue.service_code : "";
+        return label + " HTTP " + (issue.http_status ?? "?") + code;
+      });
+      // Compact enough to see the actual reason in ComfyUI's narrow widget.
+      throw new Error(codes.length ? codes.join("; ") : String(payload?.error || "Could not load Kling voices."));
     }
     if (seq !== requestTokens.get(node) || !node.graph) return;
     showChoices(node, payload.voices);
-    if (payload.count) {
-      const stored = widget(node, "choose_voice")?.value;
-      const chosen = choiceFor(node.__klingVoiceCatalog, stored);
-      upsertStatus(node, payload.count + " voices loaded • "
-        + (chosen ? "Selected: " + chosen.voice_name : "Choose a voice")
-        + (payload.cached ? " (cached)" : ""));
-    } else {
-      upsertStatus(node, "No matching voices • change source or filter");
+    const problems = Array.isArray(payload.warnings) ? payload.warnings : [];
+    const detail = problems.map(issue => {
+      const kind = issue.source === "stock" ? "Stock" : "Custom";
+      const code = issue.service_code != null ? "/code " + issue.service_code : "";
+      return kind + " HTTP " + (issue.http_status ?? "?") + code;
+    }).join(", ");
+    if (problems.length) {
+      console.warn("Kling Voice Library: one or more endpoints are unavailable:", detail);
     }
+    const status = payload.count
+      ? payload.count + " voices loaded • "
+          + (choiceFor(node.__klingVoiceCatalog, widget(node, "choose_voice")?.value)?.voice_name || "Choose a voice")
+          + (payload.cached ? " (cached)" : "")
+      : "No matching voices • change source or filter";
+    upsertStatus(node, detail ? status + " • " + detail : status);
   } catch (error) {
     if (seq !== requestTokens.get(node)) return;
     upsertStatus(node, "Voice Library: " + String(error?.message || error).slice(0, 200));
