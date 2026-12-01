@@ -167,7 +167,7 @@
         1,
         30
       ],
-      "title": "Choose stock or custom voice (Queue once to load dropdown)"
+      "title": "Choose stock/custom voice — automatically loaded"
     },
     {
       "id": 3,
@@ -189,7 +189,7 @@
         "Node name for S&R": "Note"
       },
       "widgets_values": [
-        "VOICE LIBRARY — OFFICIAL KLING STOCK + CUSTOM VOICES\n\n1) Enter Kling API key in the Auth node or set KLING_API_KEY on the ComfyUI server.\n2) Select 'Kling stock voices', 'My custom voices', or 'All voices'.\n3) Press Queue once. The server fetches LIVE voices via official Kling API (read-only).\n4) A 'Select stock/custom voice' dropdown appears in the Voice Library node.\n5) Pick a voice and Queue again to update the selected voice_id.\n6) Preview URL and selected voice ID appear in node info and ComfyUI logs.\n7) To generate videos, use workflow 66, 67, 68 or 69, or connect voice_id to any Kling 4.0 REST selected_voice_id socket.\n\nThe library itself does NOT create a video and does NOT clone any voice."
+        "VOICE LIBRARY — OFFICIAL KLING STOCK + CUSTOM VOICES\n\n1) Enter Kling API key in the Auth node or set KLING_API_KEY on the ComfyUI server.\n2) Select 'Kling stock voices', 'My custom voices', or 'All voices'.\n3) Voice names automatically load when the workflow opens — no Queue needed.\n4) Choose a voice directly in the dropdown (the choice is saved as a stable ID).\n5) Press 'Listen to selected voice' to hear Kling's sample, if available.\n6) Use 'Refresh available voices' to reload the latest list without Queue.\n7) To generate videos, use workflow 66, 67, 68 or 69, or connect voice_id to any Kling 4.0 REST selected_voice_id socket.\n\nThe library itself does NOT create a video and does NOT clone any voice."
       ],
       "title": "HOW TO USE — READ FIRST"
     }
