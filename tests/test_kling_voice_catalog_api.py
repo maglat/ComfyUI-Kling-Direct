@@ -27,7 +27,7 @@ def test_autoload_returns_voices_without_queue_or_video_api(monkeypatch):
     assert result["count"] == 2
     assert result["voices"][0]["voice_id"] == "123"
     assert result["cached"] is False
-    assert queries == [("test-key", voice.SOURCES[0], 1, 1000)]
+    assert queries == [("test-key", voice.SOURCES[0], 1, 30)]
     assert "api_key" not in result
     assert "test-key" not in str(result)
 
@@ -94,14 +94,100 @@ def test_ignore_host_override_provided_by_untrusted_browser(monkeypatch):
     assert captured == [{"api_key": "secret"}]
 
 
-def test_stable_numeric_voice_id_is_resolved_during_first_video_queue(monkeypatch):
+def test_stable_numeric_voice_id_no_longer_requeries_api_during_video_queue(monkeypatch):
+    monkeypatch.setattr(voice, "_fetch_voices", lambda *args, **kwargs:
+                        pytest.fail("Voice library must not be queried again on Queue"))
+    output = voice.KlingVoiceLibrary().list_and_select(
+        {}, voice.SOURCES[2], "id:850087542757535834", "", 1, 30)
+    assert output["result"][0] == "850087542757535834"
+    assert output["result"][1] == "850087542757535834"
+
+
+def test_all_voices_partial_when_custom_api_rejects(monkeypatch):
+    from kling3_full import Kling3APIError
+    calls = []
+    def fake(auth, source, page_num, page_size):
+        calls.append((source, page_num, page_size))
+        if source == voice.SOURCES[1]:
+            raise Kling3APIError("Sensitive upstream message", code=1103, status_code=403)
+        return [_voice("my-stock-id", "Elegant Female")]
+    monkeypatch.setattr(cat, "_fetch_voices", fake)
+    result = cat.get_catalog({"source": voice.SOURCES[2], "api_key": "test-key", "page_size": 30})
+    assert result["count"] == 1
+    assert result["voices"][0]["source"] == "stock"
+    assert result["partial"] is True
+    assert result["warnings"] == [{"source": "custom", "http_status": 403, "service_code": 1103}]
+    assert "Sensitive upstream message" not in str(result)
+    assert calls == [(voice.SOURCES[0], 1, 30), (voice.SOURCES[1], 1, 30)]
+
+
+def test_all_voices_partial_when_stock_api_rejects(monkeypatch):
+    from kling3_full import Kling3APIError
+    def fake(auth, source, page_num, page_size):
+        if source == voice.SOURCES[0]:
+            raise Kling3APIError("Sensitive upstream message", code=1202, status_code=404)
+        return [_voice("my-custom-id", "Personal Voice", "custom")]
+    monkeypatch.setattr(cat, "_fetch_voices", fake)
+    result = cat.get_catalog({"source": voice.SOURCES[2], "api_key": "test-key"})
+    assert result["count"] == 1
+    assert result["voices"][0]["voice_id"] == "my-custom-id"
+    assert result["warnings"][0]["source"] == "stock"
+    assert result["warnings"][0]["http_status"] == 404
+
+
+def test_all_voices_both_rejected_has_actionable_safe_error(monkeypatch):
+    from kling3_full import Kling3APIError
+    def fake(auth, source, page_num, page_size):
+        raise Kling3APIError("API-KEY-SHOULD-NOT-LEAK", code=1103, status_code=403)
+    monkeypatch.setattr(cat, "_fetch_voices", fake)
+    with pytest.raises(cat.VoiceCatalogLookupError) as err:
+        cat.get_catalog({"source": voice.SOURCES[2], "api_key": "sensitive-test-key"})
+    msg = str(err.value)
+    assert "Stock voices (HTTP 403, code 1103)" in msg
+    assert "Custom voices (HTTP 403, code 1103)" in msg
+    assert "sensitive-test-key" not in msg
+    assert "API-KEY-SHOULD-NOT-LEAK" not in msg
+    assert len(err.value.issues) == 2
+
+
+def test_single_stock_rejected_has_correct_source(monkeypatch):
+    from kling3_full import Kling3APIError
+    def fake(auth, source, page_num, page_size):
+        raise Kling3APIError("unknown", code=1000, status_code=401)
+    monkeypatch.setattr(cat, "_fetch_voices", fake)
+    with pytest.raises(cat.VoiceCatalogLookupError) as err:
+        cat.get_catalog({"source": voice.SOURCES[0], "api_key": "test-key"})
+    assert err.value.issues[0]["source"] == "stock"
+    assert "Invalid API key or authentication" in str(err.value)
+
+
+def test_pagination_fetches_using_30_not_1000_and_removes_duplicate_ids(monkeypatch):
     calls = []
     def fake(auth, source, page_num, page_size):
         calls.append((page_num, page_size))
-        return [_voice("850087542757535834", "Elegant female"),
-                _voice("789123456", "Natural female")]
-    monkeypatch.setattr(voice, "_fetch_voices", fake)
-    output = voice.KlingVoiceLibrary().list_and_select(
-        {}, voice.SOURCES[0], "id:850087542757535834", "", 1, 30)
-    assert output["result"][0] == "850087542757535834"
-    assert calls == [(1, 1000)]
+        if page_num == 1:
+            return [_voice(str(i)) for i in range(30)]
+        if page_num == 2:
+            return [_voice("10"), _voice("new-on-page-2")]
+        pytest.fail("Should stop after short page")
+    monkeypatch.setattr(cat, "_fetch_voices", fake)
+    result = cat.get_catalog({"api_key": "test-key", "page_size": 1000})
+    assert result["count"] == 31
+    assert calls == [(1, 30), (2, 30)]
+
+
+def test_partial_results_cache_short_and_warnings_preserved(monkeypatch):
+    from kling3_full import Kling3APIError
+    calls = []
+    def fake(auth, source, page_num, page_size):
+        calls.append(source)
+        if source == voice.SOURCES[1]:
+            raise Kling3APIError("no custom", code=1103, status_code=403)
+        return [_voice()]
+    monkeypatch.setattr(cat, "_fetch_voices", fake)
+    params = {"api_key":"test-key","source":voice.SOURCES[2]}
+    first=cat.get_catalog(params)
+    second=cat.get_catalog(params)
+    assert second["cached"] is True
+    assert second["warnings"] == first["warnings"]
+    assert calls == [voice.SOURCES[0], voice.SOURCES[1]]

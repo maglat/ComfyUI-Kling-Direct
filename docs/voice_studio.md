@@ -139,3 +139,10 @@ route to standard Kling 4.0 Omni, not Flash.
 The frontend extension requests `POST /kling_direct/voices/catalog` on opening a workflow or changing its voice source. The ComfyUI server uses the authenticated read-only Kling `GET /v1/general/presets-voices` and/or `GET /v1/general/custom-voices` endpoints. There is no generation task and no workflow Queue required to populate the dropdown. The official API allows up to 1000 voices per source in one page; the UI fetches that maximum. Results are cached for 120 seconds per credential and source to limit repeated API queries, but the **Refresh available voices** button bypasses the cache.
 
 The ComfyUI server must have internet access to Kling. If the Auth node is empty, configure `KLING_API_KEY` in the ComfyUI server environment. If the Auth node contains the key, the browser sends it only to ComfyUI's same-origin server endpoint; the backend never uses user-provided destination URLs. The voice catalog response contains names, public preview URLs and voice IDs, never the API key. Existing saved workflow `choose_voice` indexes or names continue to work.
+
+
+### Diagnosing Voice Library failures
+
+When **All voices** is selected, Stock Voices and Custom Voices are queried independently. An inaccessible endpoint no longer hides the voices returned by the other. The UI shows the failing source and its safe HTTP/Kling service code (for example `Custom HTTP 403/code 1103`). A 403/1103 usually means Kling has not authorized that specific API capability for your key, even if video generation works. A 401/1000 indicates authentication failure; a 404/1202 usually means the endpoint/method is unavailable; a 400/1200 may mean invalid query parameters. The catalog now uses `pageSize=30` with pagination instead of a single large request.
+
+When a voice has already been selected in the browser, the queued Video Studio node passes its stored voice ID directly to Kling Omni **without another Voice Library API lookup**. This also protects video generation from a separate unavailable library endpoint. All catalog lookups remain read-only and do not charge for video generation.
