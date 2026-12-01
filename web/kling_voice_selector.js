@@ -151,7 +151,14 @@ async function fetchVoices(node, refresh = false) {
       throw new Error("Invalid response from ComfyUI Voice Library endpoint.");
     }
     if (!response.ok) {
-      throw new Error(String(payload?.error || "Could not load Kling voices."));
+      const issues = Array.isArray(payload?.warnings) ? payload.warnings : [];
+      const codes = issues.map(issue => {
+        const label = issue.source === "stock" ? "Stock" : "Custom";
+        const code = issue.service_code != null ? "/" + issue.service_code : "";
+        return label + " HTTP " + (issue.http_status ?? "?") + code;
+      });
+      // Compact enough to see the actual reason in ComfyUI's narrow widget.
+      throw new Error(codes.length ? codes.join("; ") : String(payload?.error || "Could not load Kling voices."));
     }
     if (seq !== requestTokens.get(node) || !node.graph) return;
     showChoices(node, payload.voices);
