@@ -159,3 +159,51 @@ def test_existing_long_image_generate_without_section_count_still_works(monkeypa
         {}, "landing page", "webpage", "long", "2k", True
     )
     assert out[4].shape[0] == 6
+
+
+def test_small_image_is_auto_upscaled_without_crop():
+    img = torch.ones((1,359,258,3), dtype=torch.float32) * 0.7
+    prepared = m._prepare_reference(img, "image_1")
+    assert prepared.shape[0] == 1
+    assert prepared.shape[2] == 300
+    assert prepared.shape[1] >= 417
+    assert torch.allclose(prepared.mean(), torch.tensor(.7), atol=1e-4)
+
+
+def test_reference_preserves_valid_images_unchanged():
+    img = torch.rand((1,320,480,3), dtype=torch.float32)
+    result = m._prepare_reference(img, "image_1")
+    assert result.shape == img.shape
+    assert torch.equal(result, img)
+
+
+def test_reference_extreme_aspect_ratio_is_padded_not_cropped():
+    source = torch.ones((1,1000,100,3), dtype=torch.float32)
+    prepared = m._prepare_reference(source, "image_1")
+    assert prepared.shape[1] == 1000
+    assert prepared.shape[2] >= 400
+    assert (prepared[0,:,150:250] == 1).all()
+
+
+def test_reference_huge_input_is_downscaled_before_pad():
+    source = torch.ones((1,1500,5100,3), dtype=torch.float32)
+    prepared = m._prepare_reference(source, "image_1")
+    assert max(prepared.shape[1:3]) <= 4096
+    assert min(prepared.shape[1:3]) >= 300
+
+
+def test_references_skip_none_from_empty_conveyor_slots(monkeypatch):
+    captured = []
+    monkeypatch.setattr(m, "tensor_to_base64_string", lambda image: captured.append(tuple(image.shape)) or "YWJj")
+    img = torch.ones((1,359,258,3), dtype=torch.float32)
+    refs = m._references([img, img, None, None, None])
+    assert len(refs) == 2
+    assert [r["id"] for r in refs] == ["image_1","image_2"]
+    assert captured[0][2] == 300
+
+
+def test_placeholder_is_not_silently_submitted(monkeypatch):
+    monkeypatch.setattr(m, "tensor_to_base64_string",
+                        lambda image: pytest.fail("Should not encode placeholder"))
+    with pytest.raises(ValueError, match="placeholder"):
+        m._references([torch.zeros((1,1,1,3))])

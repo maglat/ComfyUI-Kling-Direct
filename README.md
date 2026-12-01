@@ -882,3 +882,30 @@ it does not create true editable text, vector, or separate individual objects.
 The native visual editor is provided by ComfyUI 0.31+ through the
 `ImageCompositor` node, displayed as "Create Layered Image". If the node is
 missing, update your local ComfyUI and frontend. No custom frontend JS is used.
+
+
+## 2026-12-01: Image 4.0 references auto-prepared (Image Edit / Series / Long)
+
+Kling's Image 4.0 API requires each reference to have **both dimensions
+>=300px**, aspect ratio **2:5–5:2**, and file size **<=30 MB**.
+Previously the Image Edit node failed locally if an image was too small.
+Now every real reference connected to our Image 4.0 nodes is automatically
+prepared **before** the paid request:
+- Upscale under-sized images proportionally (e.g. 258x359 -> 300x418).
+- Downscale very large references to a local 4096px maximum long edge.
+- For extreme aspect ratios, pad the edges without cropping content.
+- Log actual original and prepared dimensions.
+- Ignore empty optional inputs returned as Python `None` by Image Conveyor.
+- Reject 1-8px placeholder images with a clear error instead of sending
+  blank references and potentially incurring API charges.
+
+Input slot order is preserved for connected images, and IDs are compacted
+(`@image_1`, `@image_2`, ...). **A valid reference is never silently
+discarded**. Upscaling increases dimensions, not genuine image detail.
+Use original high-resolution product photos whenever possible.
+
+For easier diagnosis, a simple two-image edit workflow is provided in
+`workflows/63_kling4_image_edit_two_references.json`.
+This sample bypasses Image Conveyor to avoid its separate queue-state errors.
+
+Official input specs: https://kling.ai/document-api/api/image/4-0

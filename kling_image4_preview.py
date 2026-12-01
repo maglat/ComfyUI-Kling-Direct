@@ -13,9 +13,11 @@ Source references:
 from __future__ import annotations
 
 import json
+import math
 from typing import Any, Dict, List
 
 import torch
+import torch.nn.functional as F
 
 try:
     from .kling_nodes import tensor_to_base64_string, download_to_tensor
@@ -49,26 +51,114 @@ def _validate_prompt(prompt: str) -> str:
     return text
 
 
+# Local preprocessing limits reference size to keep ComfyUI memory and payloads
+# manageable. This is an application default, not a Kling API input ceiling.
+_REF_MAX_LONG_EDGE = 4096
+_REF_MIN_SHORT_EDGE = 300
+_REF_MIN_RATIO = 0.4
+_REF_MAX_RATIO = 2.5
+
+
+def _prepare_reference(image: Any, label: str) -> torch.Tensor:
+    """Prepare a real image for Kling 4.0 without cropping any product detail.
+
+    Upscale small inputs, downscale oversized inputs and edge-pad aspect ratios
+    outside the vendor range. All operations run locally before the API call.
+    """
+    if not isinstance(image, torch.Tensor):
+        raise ValueError(f"{label}: expected a ComfyUI IMAGE tensor, got {type(image).__name__}.")
+    if image.ndim == 4:
+        if image.shape[0] == 0:
+            raise ValueError(f"{label}: empty IMAGE batch; select an actual reference image.")
+        if image.shape[0] > 1:
+            print(f"[KLING IMAGE 4.0] {label}: batch has {image.shape[0]} frames; using the first frame.")
+        frame = image[0]
+    elif image.ndim == 3:
+        frame = image
+    else:
+        raise ValueError(f"{label}: expected [H,W,C] or [B,H,W,C], got {tuple(image.shape)}.")
+    if frame.ndim != 3 or frame.shape[-1] not in (3, 4):
+        raise ValueError(f"{label}: expected RGB/RGBA image, got {tuple(frame.shape)}.")
+    height, width = int(frame.shape[0]), int(frame.shape[1])
+    if height < 1 or width < 1:
+        raise ValueError(f"{label}: empty image with dimensions {width}x{height}.")
+    # Never turn an absent/empty conveyor placeholder into a paid reference.
+    if height <= 8 or width <= 8:
+        raise ValueError(
+            f"{label}: received a {width}x{height} pixel placeholder, not a usable "
+            "reference. Select an actual image or disconnect this optional input."
+        )
+    frame = frame.detach().to(device="cpu", dtype=torch.float32).clamp(0, 1)
+    if not torch.isfinite(frame).all():
+        raise ValueError(f"{label}: contains non-finite pixel values.")
+    original = (width, height)
+    if max(height, width) > _REF_MAX_LONG_EDGE:
+        factor = _REF_MAX_LONG_EDGE / max(height, width)
+        target_w = max(1, round(width * factor))
+        target_h = max(1, round(height * factor))
+        frame = F.interpolate(
+            frame.permute(2, 0, 1).unsqueeze(0),
+            size=(target_h, target_w), mode="bilinear",
+            align_corners=False, antialias=True
+        )[0].permute(1, 2, 0).contiguous()
+        height, width = target_h, target_w
+
+    # Pad the canvas rather than cropping a logo, garment or model.
+    new_width = max(width, math.ceil(height * _REF_MIN_RATIO))
+    new_height = max(height, math.ceil(width / _REF_MAX_RATIO))
+    if new_width != width or new_height != height:
+        left = (new_width - width) // 2
+        right = new_width - width - left
+        top = (new_height - height) // 2
+        bottom = new_height - height - top
+        frame = F.pad(
+            frame.permute(2, 0, 1).unsqueeze(0),
+            (left, right, top, bottom),
+            mode="replicate"
+        )[0].permute(1, 2, 0).contiguous()
+        width, height = new_width, new_height
+
+    if min(height, width) < _REF_MIN_SHORT_EDGE:
+        factor = _REF_MIN_SHORT_EDGE / min(height, width)
+        target_w = math.ceil(width * factor)
+        target_h = math.ceil(height * factor)
+        frame = F.interpolate(
+            frame.permute(2, 0, 1).unsqueeze(0),
+            size=(target_h, target_w), mode="bilinear",
+            align_corners=False, antialias=True
+        )[0].permute(1, 2, 0).contiguous()
+        width, height = target_w, target_h
+
+    ratio = width / height
+    if width < 300 or height < 300 or not (_REF_MIN_RATIO <= ratio <= _REF_MAX_RATIO):
+        raise ValueError(
+            f"{label}: unable to prepare {original[0]}x{original[1]} image "
+            f"to Kling's reference input requirements; got {width}x{height}."
+        )
+    if original != (width, height):
+        print(
+            f"[KLING IMAGE 4.0] {label}: auto-prepared "
+            f"{original[0]}x{original[1]} -> {width}x{height} "
+            "(aspect preserved, edge padding when needed)."
+        )
+    return frame.unsqueeze(0)
+
+
 def _references(images: List[Any], max_count: int = 10) -> List[Dict[str, str]]:
-    """Make Image 4.0 contents references, preserving order and @image_N IDs."""
+    """Encode valid reference images, ignoring only genuine None inputs."""
     out = []
-    for image in images:
+    for slot, image in enumerate(images, start=1):
         if image is None:
             continue
-        frame = image[0] if image.ndim == 4 else image
-        if frame.ndim != 3:
-            raise ValueError("Each reference must be a ComfyUI IMAGE tensor.")
-        height, width = frame.shape[:2]
-        if height < 300 or width < 300 or not 0.4 <= width / height <= 2.5:
-            raise ValueError("Kling references must be >= 300px on both sides, aspect 2:5..5:2.")
-        b64 = tensor_to_base64_string(image)
-        # PNG can be larger than the requested resolution; enforce the API's 30 MB cap.
+        if len(out) >= max_count:
+            raise ValueError(f"At most {max_count} reference images may be provided.")
+        image_id = f"image_{len(out) + 1}"
+        prepared = _prepare_reference(image, f"{image_id} (input {slot})")
+        b64 = tensor_to_base64_string(prepared)
         approx_size = len(b64) * 3 // 4
         if approx_size > 30 * 1024 * 1024:
-            raise ValueError("Kling Image 4.0 reference exceeds 30 MB.")
-        out.append({"type": "refer_image", "id": f"image_{len(out)+1}", "url": b64})
-        if len(out) > max_count:
-            raise ValueError(f"At most {max_count} reference images may be provided.")
+            raise ValueError(f"{image_id}: encoded Kling reference exceeds 30 MB.")
+        out.append({"type": "refer_image", "id": image_id, "url": b64})
     return out
 
 def _urls(data: Any) -> List[str]:
