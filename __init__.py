@@ -124,3 +124,11 @@ __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
 
 # Optional ComfyUI UI enhancements (live dropdown after first voice-library run).
 WEB_DIRECTORY = "./web"
+
+# Read-only server route: populate the Voice Library as soon as the workflow opens.
+# register_routes() gracefully skips standalone pytest imports without PromptServer.
+try:
+    from .kling_voice_catalog_api import register_routes as _register_voice_catalog_routes
+except ImportError:
+    from kling_voice_catalog_api import register_routes as _register_voice_catalog_routes
+_register_voice_catalog_routes()
