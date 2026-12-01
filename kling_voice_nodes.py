@@ -195,7 +195,7 @@ class KlingVoiceCreate:
         return {
             "required": {
                 "auth": ("KLING_AUTH",),
-                "voice_name": ("STRING", {"default": "Female Campaign Voice"}),
+                "voice_name": ("STRING", {"default": "Campaign Voice"}),
                 "voice_url": ("STRING", {"default": "", "tooltip": "Public URL to 5-30s audio; exclusive with AUDIO, local path, video_id."}),
                 "local_file_path": ("STRING", {"default": "", "tooltip": "Optional existing file path on the ComfyUI server; needs Kling CLI login."}),
                 "video_id": ("STRING", {"default": "", "tooltip": "Optional eligible historic Kling video ID."}),
@@ -209,6 +209,7 @@ class KlingVoiceCreate:
     RETURN_NAMES = ("voice_id", "voice_name", "task_id", "trial_url", "metadata_json")
     FUNCTION = "create"
     CATEGORY = CATEGORY
+    OUTPUT_NODE = True
 
     def create(self, auth, voice_name, voice_url="", local_file_path="", video_id="",
                confirm_voice_rights=False, wait_for_result=True, timeout_seconds=300, audio=None):
@@ -248,8 +249,15 @@ class KlingVoiceCreate:
         voice_id, voice_name_result, preview_url = _get_voice(task)
         if str(task.get("task_status") or "") == "succeed" and not voice_id:
             raise RuntimeError(f"Kling voice task {task_id} succeeded but returned no voice ID.")
-        return (voice_id, voice_name_result or name, task_id, preview_url,
-                json.dumps(task, ensure_ascii=False))
+        if voice_id:
+            print(f"[KLING VOICE] Ready: {voice_name_result or name} -> {voice_id}")
+        result = (voice_id, voice_name_result or name, task_id, preview_url,
+                  json.dumps(task, ensure_ascii=False))
+        return {"result": result, "ui": {
+            "voice_result": [json.dumps({"voice_id": voice_id, "voice_name": result[1],
+                                         "task_id": task_id, "trial_url": preview_url,
+                                         "status": task.get("task_status")}, ensure_ascii=False)]
+        }}
 
 
 class KlingVoiceTask:
@@ -265,12 +273,19 @@ class KlingVoiceTask:
     RETURN_NAMES = ("voice_id", "voice_name", "task_id", "trial_url", "metadata_json")
     FUNCTION = "query"
     CATEGORY = CATEGORY
+    OUTPUT_NODE = True
 
     def query(self, auth, task_id, wait_for_result=False, timeout_seconds=300):
         client = _client_from_auth(auth)
         task = _poll_voice(client, task_id, int(timeout_seconds)) if wait_for_result else _query_task(client, task_id)
         voice_id, voice_name, preview = _get_voice(task)
-        return voice_id, voice_name, str(task_id), preview, json.dumps(task, ensure_ascii=False)
+        result = (voice_id, voice_name, str(task_id), preview,
+                  json.dumps(task, ensure_ascii=False))
+        return {"result": result, "ui": {
+            "voice_result": [json.dumps({"voice_id": voice_id, "voice_name": voice_name,
+                                         "task_id": task_id, "trial_url": preview,
+                                         "status": task.get("task_status")}, ensure_ascii=False)]
+        }}
 
 
 class KlingVoiceLibrary:
@@ -291,6 +306,7 @@ class KlingVoiceLibrary:
     RETURN_NAMES = ("voice_id", "voice_name", "trial_url", "catalog_json", "result_count")
     FUNCTION = "list_and_select"
     CATEGORY = CATEGORY
+    OUTPUT_NODE = True
 
     def list_and_select(self, auth, source, choose_voice="1", name_filter="", page_num=1, page_size=30):
         rows = _fetch_voices(auth, source, int(page_num), int(page_size))
@@ -315,8 +331,14 @@ class KlingVoiceLibrary:
                 raise ValueError(f"Name '{choice}' matched {len(matches)} voices. Use the printed numeric index.")
             chosen = matches[0]
         print(f"[KLING VOICE LIBRARY] Selected {chosen['voice_name']} ({chosen['voice_id']}).")
-        return (chosen["voice_id"], chosen["voice_name"], chosen["trial_url"],
-                json.dumps(rows, indent=2, ensure_ascii=False), len(rows))
+        result = (chosen["voice_id"], chosen["voice_name"], chosen["trial_url"],
+                  json.dumps(rows, indent=2, ensure_ascii=False), len(rows))
+        return {"result": result, "ui": {
+            "voice_catalog": [json.dumps(rows, ensure_ascii=False)],
+            "voice_result": [json.dumps({"voice_id": chosen["voice_id"],
+                                         "voice_name": chosen["voice_name"],
+                                         "trial_url": chosen["trial_url"]}, ensure_ascii=False)]
+        }}
 
 
 def _voice_prompt(prompt, voice_id):

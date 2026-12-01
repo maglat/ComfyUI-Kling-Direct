@@ -34,7 +34,7 @@ def test_library_live_stock_and_custom_names_are_selectable(monkeypatch):
                                          "task_result": {"voices": [voice]}}]}
     monkeypatch.setattr(v, "_client_from_auth", lambda auth: Fake())
     node = v.KlingVoiceLibrary()
-    output = node.list_and_select({}, v.SOURCES[2], "My Campaign Voice", "", 1, 30)
+    output = node.list_and_select({}, v.SOURCES[2], "My Campaign Voice", "", 1, 30)["result"]
     assert output[0] == "custom-id"
     assert output[1] == "My Campaign Voice"
     assert output[4] == 2
@@ -42,7 +42,7 @@ def test_library_live_stock_and_custom_names_are_selectable(monkeypatch):
     assert "presets-voices" in queries[0][1]
     assert "custom-voices" in queries[1][1]
     assert [x["source"] for x in json.loads(output[3])] == ["stock", "custom"]
-    assert node.list_and_select({}, v.SOURCES[0], "1", "", 1, 30)[0] == "stock-id"
+    assert node.list_and_select({}, v.SOURCES[0], "1", "", 1, 30)["result"][0] == "stock-id"
 
 
 def test_library_ambiguous_names_do_not_select_wrong_voice(monkeypatch):
@@ -65,7 +65,7 @@ def test_create_voice_public_url_and_poll(monkeypatch):
                 "task_result": {"voices": [_stock("My Voice", "my-voice-id")]}}}
     monkeypatch.setattr(v, "_client_from_auth", lambda auth: Fake())
     voice_id, name, task, url, metadata = v.KlingVoiceCreate().create(
-        {}, "My Voice", "https://cdn.example.com/sample.mp3", "", "", True, True, 60)
+        {}, "My Voice", "https://cdn.example.com/sample.mp3", "", "", True, True, 60)["result"]
     assert (voice_id, name, task) == ("my-voice-id", "My Voice", "voice-task-12")
     assert url.endswith(".mp3")
     assert calls[0][1] == "/v1/general/custom-voices"

@@ -121,3 +121,6 @@ NODE_CLASS_MAPPINGS.update(KLING_VOICE_NODE_CLASS_MAPPINGS)
 NODE_DISPLAY_NAME_MAPPINGS.update(KLING_VOICE_NODE_DISPLAY_NAME_MAPPINGS)
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
+
+# Optional ComfyUI UI enhancements (live dropdown after first voice-library run).
+WEB_DIRECTORY = "./web"
