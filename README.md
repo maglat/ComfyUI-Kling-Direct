@@ -934,3 +934,8 @@ missing details from low-resolution source photographs. No new ComfyUI nodes
 or paid API calls are required, and older non-4.0 dynamic video model behavior
 is unchanged. Already generated video files and external video URLs are not
 resized.
+
+
+## Kling 4.0 Voice Studio (Stock + Custom Voices)
+
+Voice cloning, live official voice library, and audio-guided Kling Video 4.0 are now supported by the Kling Voice Studio integration. It includes a voice picker and six ComfyUI workflows for voice library browsing, custom voice creation, T2V, I2V, first/last frames and V2V. Read [Voice Studio setup and usage](docs/voice_studio.md).
