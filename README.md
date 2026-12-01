@@ -909,3 +909,28 @@ For easier diagnosis, a simple two-image edit workflow is provided in
 This sample bypasses Image Conveyor to avoid its separate queue-state errors.
 
 Official input specs: https://kling.ai/document-api/api/image/4-0
+
+
+## 2026-12-01: Automatic input image preparation for Kling Video 4.0
+
+Kling Video 4.0 REST, legacy CLI and dynamic CLI workflows now automatically
+prepare connected ComfyUI IMAGE inputs to meet Kling's minimum 300x300px
+reference dimensions and 2:5–5:2 aspect-ratio limits. This covers:
+
+- Image-to-Video: first frame, up to 8 middle/keyframes, last/tail frame
+- Omni Video: keyframes and all connected image references
+- Dynamic Video CLI: image-based slots when the selected model is Kling 4.0
+
+A shared local CPU preprocessor (`shared/image_preflight.py`) is also used by
+Kling Image 4.0 Image Edit/Series/Long Image reference inputs.
+Small images are **upscaled proportionally**, oversized images are resized to
+a local max long edge of 4096px, and extreme ratios are **edge-padded instead
+of cropped**, preserving the full garment, model and logos. Valid images
+are otherwise unchanged; 1–8px placeholder inputs are rejected with a clear
+error before a billable generation request.
+
+This is image-size adjustment, not AI super-resolution: it cannot restore
+missing details from low-resolution source photographs. No new ComfyUI nodes
+or paid API calls are required, and older non-4.0 dynamic video model behavior
+is unchanged. Already generated video files and external video URLs are not
+resized.
