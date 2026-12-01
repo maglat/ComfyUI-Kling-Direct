@@ -52,7 +52,7 @@ except ImportError:
 
 
 KLING4_MODEL = "kling-4.0"
-KLING4_RESOLUTIONS = ["720p", "1080p"]
+KLING4_RESOLUTIONS = ["720p", "1080p", "4k"]
 KLING4_T2V_ASPECT_RATIOS = ["21:9", "16:9", "9:16", "1:1"]
 KLING4_OMNI_ASPECT_RATIOS = ["adaptive", "21:9", "16:9", "9:16", "1:1"]
 
@@ -347,7 +347,10 @@ class Kling4REST_TextToVideo:
                         "tooltip": "Optional unique task ID. Blank = auto-generated UUID.",
                     },
                 ),
-            }
+            },
+            "optional": {
+                "selected_voice_id": ("STRING", {"forceInput": True, "tooltip": "Connect a voice_id from Kling - Voice Library; routes via Omni."}),
+            },
         }
 
     RETURN_TYPES = ("IMAGE", "STRING", "AUDIO", "STRING", "STRING", "STRING")
@@ -365,8 +368,19 @@ class Kling4REST_TextToVideo:
         watermark,
         callback_url,
         external_task_id,
+        selected_voice_id=None,
     ):
         text = _validate_prompt(prompt, required=True)
+        voice = str(selected_voice_id or "").strip()
+        if voice:
+            if "@voice_1" not in text:
+                text += "\nUse voice profile @voice_1 for all spoken dialogue or narration."
+            return Kling4REST_OmniVideo().generate(
+                auth=auth, prompt=text, resolution=resolution, aspect_ratio=aspect_ratio,
+                duration=duration, feature_video_urls="", base_video_url="",
+                element_ids="", voice_ids=voice,
+                watermark=watermark, callback_url=callback_url, external_task_id=external_task_id,
+            )
         body = {
             "prompt": text,
             "settings": {
@@ -389,6 +403,7 @@ class Kling4REST_ImageToVideo:
         optional: Dict[str, Any] = {
             "first_frame": ("IMAGE",),
             "last_frame": ("IMAGE",),
+            "selected_voice_id": ("STRING", {"forceInput": True, "tooltip": "Connect Voice Library output; routes via Omni when required."}),
         }
         for i in range(1, 9):
             optional[f"middle_frame_{i}"] = ("IMAGE",)
@@ -437,6 +452,7 @@ class Kling4REST_ImageToVideo:
         middle_frame_6=None,
         middle_frame_7=None,
         middle_frame_8=None,
+        selected_voice_id=None,
     ):
         text = _validate_prompt(prompt, required=False)
         middle_frames = [
@@ -463,6 +479,22 @@ class Kling4REST_ImageToVideo:
             raise ValueError("Kling 4.0 Image to Video requires at least one keyframe image.")
         if len(image_rows) > 10:
             raise ValueError("Kling 4.0 Image to Video supports at most 10 images.")
+
+        voice = str(selected_voice_id or "").strip()
+        if voice:
+            if not text:
+                text = "Animate the supplied keyframes."
+            if "@voice_1" not in text:
+                text += "\nUse voice profile @voice_1 for all spoken dialogue or narration."
+            return Kling4REST_OmniVideo().generate(
+                auth=auth, prompt=text, resolution=resolution, aspect_ratio="adaptive",
+                duration=duration, feature_video_urls="", base_video_url="",
+                element_ids="", voice_ids=voice,
+                watermark=watermark, callback_url=callback_url,
+                external_task_id=external_task_id,
+                first_frame=first_frame, last_frame=last_frame,
+                **{f"middle_frame_{i}": middle_frames[i-1] for i in range(1, 9)},
+            )
 
         contents: List[Dict[str, Any]] = []
         if text:
@@ -497,6 +529,7 @@ class Kling4REST_OmniVideo:
         optional: Dict[str, Any] = {
             "first_frame": ("IMAGE",),
             "last_frame": ("IMAGE",),
+            "selected_voice_id": ("STRING", {"forceInput": True, "tooltip": "Connect Voice Library output; routes via Omni when required."}),
         }
         for i in range(1, 9):
             optional[f"middle_frame_{i}"] = ("IMAGE",)
@@ -615,6 +648,7 @@ class Kling4REST_OmniVideo:
         feature_video_path_3=None,
         feature_video_path_4=None,
         feature_video_path_5=None,
+        selected_voice_id=None,
     ):
         text = _validate_prompt(prompt, required=True)
 
@@ -710,6 +744,13 @@ class Kling4REST_OmniVideo:
 
         elements = _parse_element_ids(element_ids, max_count=7)
         voices = _parse_string_ids(voice_ids, 3, "voice_ids")
+        selected_voice = str(selected_voice_id or "").strip()
+        if selected_voice and selected_voice not in voices:
+            voices.append(selected_voice)
+        if len(voices) > 3:
+            raise ValueError("Kling 4.0 Omni supports at most three voice IDs.")
+        if selected_voice and "@voice_1" not in text and len(voices) == 1:
+            text += "\nUse voice profile @voice_1 for all spoken dialogue or narration."
 
         combined = len(image_rows) + video_count + len(elements) + len(voices)
         if combined > 15:
