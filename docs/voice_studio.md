@@ -37,11 +37,12 @@ Load files from the workflows/ folder in ComfyUI.
 1. Open workflow 64; connect your existing Kling API Key to the Voice Library node.
 2. Select "Kling stock voices". The list is queried LIVE using
    GET /v1/general/presets-voices?pageNum=1&pageSize=30.
-3. Press Queue. The available voice names, preview URLs and IDs are shown
-   in the ComfyUI log and an interactive picker appears inside the node.
-4. Choose the desired voice. Press Queue again to update the selected voice_id.
-5. The voice_id STRING can be connected to the selected_voice_id socket
-   of any supported Kling 4.0 video node.
+3. The list loads **automatically as the workflow opens**, without Queue.
+   Voice names and preview URLs are displayed in an interactive dropdown.
+4. Select a voice and optionally click **Listen to selected voice**.
+   The stable voice ID is saved in the node immediately. No Queue is needed to browse.
+5. Connect its voice_id output to the selected_voice_id socket of any
+   supported Kling 4.0 video node. Queue only when you want to generate video.
 
 The exact stock voice names can change; there are no hardcoded IDs in our code.
 Use "My custom voices" or "All voices" to query other available profiles.
@@ -79,8 +80,10 @@ Voice creation and video generation can consume Kling API balance.
 ## Using a Voice in Video
 
 Open workflow 66–69, choose "Kling stock voices" or "My custom voices", and
-select a voice. The Voice Library output is already wired to Video Studio.
+select a voice in the dropdown immediately after opening the workflow.
+The Voice Library output is already wired to Video Studio.
 The first voice is referenced as @voice_1 in your prompt.
+**Only press Queue when you want to generate video.**
 
 Example:
 
@@ -103,9 +106,18 @@ route to standard Kling 4.0 Omni, not Flash.
 
 ## Known Boundaries
 
-- The voice picker is populated after the first Voice Library execution.
-  You must Queue again after selecting a different voice to update downstream
-  voice_id. The backend still accepts a voice name or a 1-based selection index.
+- The voice picker is populated automatically when you open or switch to a
+  workflow; you **do not** need to press Queue to browse or select voices.
+  Changing source/filter also refreshes the list. A Refresh button bypasses
+  the two-minute server-side catalog cache.
+- Stock and custom voice lists are read directly from the official Kling API
+  via a read-only ComfyUI server endpoint. The API key is read from the
+  connected Kling Auth node or from KLING_API_KEY on the ComfyUI server.
+  It is never included in the catalog response.
+- The selected ID is persisted in the existing choose_voice widget as
+  id:<voice_id>, which works for Kling's long numeric voice IDs. The actual
+  voice_id output becomes available on Queue alongside downstream video nodes.
+  Video generation, unlike catalog browsing, can incur Kling API costs.
 - Voice library data comes from the authenticated Kling API; names, quotas and
   available profiles depend on the account.
 - This repository cannot verify live API acceptance without the user's
@@ -120,3 +132,10 @@ route to standard Kling 4.0 Omni, not Flash.
 
 - https://kling.ai/document-api/api/video/3-0-omni/voice-customization
 - https://kling.ai/document-api/api/usage-guide/kling-4-0
+
+
+### Technical notes: automatic Voice Library loading
+
+The frontend extension requests `POST /kling_direct/voices/catalog` on opening a workflow or changing its voice source. The ComfyUI server uses the authenticated read-only Kling `GET /v1/general/presets-voices` and/or `GET /v1/general/custom-voices` endpoints. There is no generation task and no workflow Queue required to populate the dropdown. The official API allows up to 1000 voices per source in one page; the UI fetches that maximum. Results are cached for 120 seconds per credential and source to limit repeated API queries, but the **Refresh available voices** button bypasses the cache.
+
+The ComfyUI server must have internet access to Kling. If the Auth node is empty, configure `KLING_API_KEY` in the ComfyUI server environment. If the Auth node contains the key, the browser sends it only to ComfyUI's same-origin server endpoint; the backend never uses user-provided destination URLs. The voice catalog response contains names, public preview URLs and voice IDs, never the API key. Existing saved workflow `choose_voice` indexes or names continue to work.
